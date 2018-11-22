@@ -4,12 +4,52 @@ TODO description
 
 ---
 
+# Actions
+
+Actions are the basic building block of twilly SMS interactions.
+They instruct twilly on how to communicate with Twilio and your user.
+So far, there are four types of actions:
+
+1. `Message`:<br>
+Send a SMS message to one or more phone numbers from your Twilio number.
+
+2. `Reply`:<br>
+Send a SMS reply to the number that sent a message to your Twilio number.
+
+3. `Question`:<br>
+Send a SMS message to the number that sent a message, and await their answer.
+
+4. `Trigger`:<br>
+Start other Flows that you defined in your twilly app. Flows are linear sequences
+of actions which you can learn more about [below](#flows).
+
+Each type of Flow is documented below:
+
+## `Message`
+
+---
+
+## Reply
+
+---
+
+## Question
+
+---
+
+## Trigger
+
+---
+
 # Flows
 
-## `Flow`
-
 A `Flow` is a linear collection of actions your app can
-take after receiving a message.
+take after receiving a message. Using the `Trigger` action,
+you can initiate other Flows from within each other, allowing
+you to define your interactions as a graph of linear Flows
+in your code.
+
+## `Flow`
 
 ### Constructor
 
@@ -17,6 +57,8 @@ The constructor of the `Flow` class takes no arguments. You can see an
 example of an instance of a `Flow` object being created below:
 
 ```javascript
+const { Flow } = require('twilly');
+
 const flow = new Flow();
 ```
 
@@ -140,25 +182,6 @@ const schema = new FlowSchema({
   }),
 });
 ```
-
----
-
-# Actions
-
-## Message
-
----
-
-## Question
-
----
-
-## Reply
-
----
-
-## Trigger
-
 ---
 
 # Express Middleware
