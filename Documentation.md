@@ -10,11 +10,11 @@ Actions are the basic building block of twilly SMS interactions.
 They instruct twilly on how to communicate with Twilio and your user.
 So far, there are four types of actions:
 
-1. `Message`:<br>
-Send a SMS message to one or more phone numbers from your Twilio number.
-
-2. `Reply`:<br>
+1. `Reply`:<br>
 Send a SMS reply to the number that sent a message to your Twilio number.
+
+2. `Message`:<br>
+Send a SMS message to one or more phone numbers from your Twilio number.
 
 3. `Question`:<br>
 Send a SMS message to the number that sent a message, and await their answer.
@@ -25,11 +25,55 @@ of actions which you can learn more about [below](#flows).
 
 Each type of Flow is documented below:
 
-## `Message`
+## `Reply`
+
+A `Reply` action is a static object which instructs twilly to send an SMS message
+to the phone number that sent a message to your application.
+
+### Example usage
+
+```javascript
+const { Flow, Reply } = require('twilly');
+
+const flow = new Flow();
+
+// This Flow will send 'Hello world!' back to the number that sends an SMS to the app
+flow.addAction('reply', () => new Reply('Hello world!'));
+```
+
+The first argument of the `Reply` constructor must be a non-empty string
+or else it will throw a `TypeError` during the interaction.
 
 ---
 
-## Reply
+## `Message`
+
+A `Message` action is a static object which instructs twilly to send an SMS message
+to one or more phone numbers using your Twilio number.
+
+### Example usage
+
+```javascript
+const { Flow, Message } = require('twilly');
+
+const flow = new Flow();
+
+// This Flow will send the message 'Hello world!' to +12025550103
+flow.addAction(
+  'message1',
+  () => new Message('+12025550103', 'Hello world!'),
+);
+
+// This Flow will also send the message 'Hello world!' to both +12025550101 and +12025550133
+flow.addAction(
+  'message2',
+  () => new Message(['+12025550101', '+12025550133'], 'Hello world!'),
+);
+```
+
+The first argument of the `Message` constructor must be a non-empty string
+or an array of non-empty strings or else it will throw a `TypeError` during
+the interaction. The second argument must be a non-empty string.
 
 ---
 
@@ -84,7 +128,8 @@ information about previous actions performed in the Flow. The second
 argument is the user's information, which is provided by the
 [`getUserContext`](#TODO link) hook provided to the `twilly` middleware.
 If this argument is not a function, the Flow instance will throw a
-`TypeError`.
+`TypeError`. If the function does not return an instance of the actions
+specified above, the interaction will terminate.
 
 #### Returns
 
