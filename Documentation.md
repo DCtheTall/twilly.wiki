@@ -8,7 +8,9 @@ TODO description
 
 Actions are the basic building block of twilly SMS interactions.
 They instruct twilly on how to communicate with Twilio and your user.
-So far, there are four types of actions:
+They are static objects which [Flow](#flows) objects use to instruct
+twilly to send SMS messages using the Twilio API. So far, there are
+four types of actions:
 
 1. `Reply`:<br>
 Send a SMS reply to the number that sent a message to your Twilio number.
@@ -20,14 +22,18 @@ Send a SMS message to one or more phone numbers from your Twilio number.
 Send a SMS message to the number that sent a message, and await their answer.
 
 4. `Trigger`:<br>
-Start other Flows that you defined in your twilly app. Flows are linear sequences
-of actions which you can learn more about [below](#flows).
+Start other Flows that you defined in your twilly app. Flows are linear
+sequences of actions which you can learn more about [below](#flows).
 
-Each type of Flow is documented below:
+Each type of Flow is documented [below](#reply). Each Action that a Flow
+executes leaves a record of what happened for later used called the Action's
+_context_. The first argument of the function you pass to `addAction` or
+`addActions` is called the Flow's context, a plain object containing the context
+of each Action in that Flow.
 
 ## `Reply`
 
-A `Reply` action is a static object which instructs twilly to send an SMS message
+A `Reply` action is an object which instructs twilly to send an SMS message
 to the phone number that sent a message to your application.
 
 ### Example usage
@@ -44,11 +50,26 @@ flow.addAction('reply', () => new Reply('Hello world!'));
 The first argument of the `Reply` constructor must be a non-empty string
 or else it will throw a `TypeError` during the interaction.
 
+### Context
+
+A Reply's context is always the type given below:
+
+```typescript
+{
+  body: string;
+  createdAt: Date;
+  actionName: string;
+  flowName: string;
+  messageSid: string;
+  type: 'Reply';
+}
+```
+
 ---
 
 ## `Message`
 
-A `Message` action is a static object which instructs twilly to send an SMS message
+A `Message` action is an object which instructs twilly to send an SMS message
 to one or more phone numbers using your Twilio number.
 
 ### Example usage
@@ -75,9 +96,106 @@ The first argument of the `Message` constructor must be a non-empty string
 or an array of non-empty strings or else it will throw a `TypeError` during
 the interaction. The second argument must be a non-empty string.
 
+### Context
+
+A Message's context is always the type given below:
+
+```typescript
+{
+  body: string;
+  createdAt: Date;
+  actionName: string;
+  flowName: string;
+  messageSid: string[];
+  to: string[];
+  type: 'Reply';
+}
+```
+
 ---
 
-## Question
+## `Question`
+
+A `Question` is an object which instructs twilly to send an SMS to
+number that send a message to the application asking the person a question.
+
+### Constructor
+
+The most basic example of a twilly `Question` would be
+
+```javascript
+const { Flow, Question, Reply } = require('twilly');
+
+const flow = new Flow();
+
+flow.addActions(
+  {
+    name: 'question',
+    resolve: () => new Question('What is your favorite color?'),
+  },
+  {
+    name: 'reply',
+    resolve: ctx => new Reply(`Your favorite color is ${ctx.question.answer}`),
+  },
+);
+```
+
+This creates a Flow starts with a question that asks what the user's favorite
+color is. After it receives an answer, it will reply with an SMS message
+containing the message the user sent as an answer.
+
+### Options
+
+The Question object's constructor also takes an optional plain object as a second
+argument. The different options are given below:
+
+#### `options.choices`
+
+This option is an array of callbacks used for evaluating a user's answer to a multiple
+choice Question (`Question.Types.MultipleChoice`). Each callback should take a single
+string argument and should return a boolean, like the callback for the
+[`options.validateAnswer`](#options.validateAnswer) parameter. A multiple choice question
+must have a choices array with at least 2 callbacks, otherwise the Question will throw a
+`TypeError` during the interaction. If the Question is a text Question (`Question.Types.Text`),
+and a `option.choices` parameter is provided, the Question will also throw a `TypeError`
+during the interaction. When a user sends an answer, each function will be called with the
+body of the message. If _exactly one_ of the functions returns `true` or a truthy value, then
+the answer of the multiple choice Question is recorded and the Flow continues. Otherwise the
+answer is considered invalid. The number of retries a user has to answer a question before they
+fail is specified in the [`options.maxTries`](#option.maxTries) parameter.
+
+#### `options.continueOnFailure = defaultOptions.continueOnFailure`
+
+#### `options.failedToAnswerResponse = defaultOptions.failedToAnswerResponse`
+
+#### `options.invalidAnswerResponse = defaultOptions.invalidAnswerResponse`
+
+#### `options.maxRetries = defaultOptions.maxRetries`
+
+#### `options.type`
+
+This option indicates where the question is a text question (`Question.Types.Text`)
+and multiple choice (`Question.Types.MultipleChoice`). A text question can accept any
+answer from the user by default or any answer that passes
+[`options.validateAnswer`](#options.validateAnswer). A text Question's context's
+`answer` key is the body of the message the user sent. Alternatively, a multiple choices
+question requires the [`option.choices`](#option.choices) parameter be given
+(otherwise the Question will throw a `TypeError` during an interaction).
+A multiple choices question accepts an answer from the user that causes exactly one
+of the callbacks in `option.choices` to return `true`. A multiple choice Question's
+context's `answer` key is the index of the callback that returned `true` in `option.choices`.
+
+#### `options.validateAnswer`
+
+This option is a callback function which determines if the answer a user sends to a text
+Question (`Question.Types.Text`) is valid. It takes a single string argument and should
+return a boolean. It will be called with a user's attempt to answer the question. If the
+Question is a multiple choice question (`Question.Types.MultipleChoice`), then the Question
+will throw a `TypeError` during the interaction. If the callback returns `true` or a truthy
+object, the question will be recorded as answered and the Flow will continue. If the callback
+returns `false` or a falsey value then the answer is considered invalid. The number
+of retries a user has to answer a question before they fail is specified in the
+[`options.maxTries`](#option.maxTries) parameter.
 
 ---
 
@@ -108,18 +226,20 @@ const flow = new Flow();
 
 ### Methods:
 
-### `addAction(name, resolve)`
+#### `addAction(name, resolve)`
 
 This method appends a new action to the Flow instance.
 
-#### Arguments
+##### Arguments
 
-- `name: string`<br>
+###### `name: string`
+
 The name of the action being added to the Flow. This argument
 must be a non-empty string or else the Flow instance will
 throw a `TypeError`. Each action in one Flow must have a unique name.
 
-- `resolve: (ctx: object, user: object) => Action`<br>
+###### `resolve: (ctx: object, user: object) => Action`
+
 The second argument is a function that is executed during a user's
 interaction with the app. It's return value determines what the
 next action the app will take. The first argument of the function
@@ -131,13 +251,13 @@ If this argument is not a function, the Flow instance will throw a
 `TypeError`. If the function does not return an instance of the actions
 specified above, the interaction will terminate.
 
-#### Returns
+##### Returns
 
 `addAction` returns the instance of the Flow class
 it was called with. This allows users to add actions
 using method chaining.
 
-#### Example usage
+##### Example usage
 
 ```javascript
 const { Flow, Reply } = require('twilly');
@@ -147,11 +267,11 @@ const flow = new Flow();
 flow.addAction('reply', (ctx, user) => new Reply(`Hello ${user.name}`));
 ```
 
-### `addActions(...actions)`
+#### `addActions(...actions)`
 
 This method allows you to concisely append multiple actions to a Flow.
 
-#### Arguments
+##### Arguments
 
 `addActions` can take either a series of plain objects or an array
 of plain objects as arguments. Each of the plain objects must be
@@ -192,17 +312,23 @@ flow.addActions(
 
 ---
 
-## FlowSchema
+## `FlowSchema`
 
 The `FlowSchema` object allows you to define multiple Flows for your customer
 interactions in a way that is easily extensible. It is a static object whose
 constructor takes a plain object whose values are either instances of the `Flow`
 or `FlowSchema` classes, otherwise it'll throw a `TypeError`.
 
-#### Example usage
+### Example usage
 
 ```javascript
-const { Flow, FlowSchema, Reply, Trigger, Question } = require('twilly');
+const {
+  Flow,
+  FlowSchema,
+  Reply,
+  Trigger,
+  Question,
+} = require('twilly');
 
 const greeting = new Flow();
 const favoriteColor = new Flow();
