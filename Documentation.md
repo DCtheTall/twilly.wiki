@@ -166,11 +166,33 @@ fail is specified in the [`options.maxTries`](#option.maxTries) parameter.
 
 #### `options.continueOnFailure = defaultOptions.continueOnFailure`
 
+This option is a boolean which determines if the Flow should continue if the Question is failed.
+By default, this parameter is `false`. If the parameter is `true` or a truthy object and the
+Question is failed, the Question's context's `wasFailed` key will be `true` and its `wasAnswered`
+key will be `false`.
+
 #### `options.failedToAnswerResponse = defaultOptions.failedToAnswerResponse`
+
+This option is a string which twilly will send as an SMS message to the user if the user sends an
+invalid answer and the Question is failed. By default the string is
+`'Sorry, I do not understand your answer.'` If the object provided is not a non-empty string,
+the Question will throw a `TypeError` during the interaction.
 
 #### `options.invalidAnswerResponse = defaultOptions.invalidAnswerResponse`
 
+This option is a string which twilly will send as an SMS message to the user if the user sends
+an invalid answer and the Question is not yet failed. By default the string is
+`'Hmm. I didn\'t quite understand your answer. Please try again.'` After sending this message,
+twilly will also send the Question's body again. If the object provided is a not a non-empty string,
+the Question will throw a `TypeError` during the interaction.
+
 #### `options.maxRetries = defaultOptions.maxRetries`
+
+This option is a number which indicates the maximum number of retries a user has to answer
+a Question before the Question is failed. The number should be an integer but otherwise will
+be rounded to the nearest integer using `Math.round`. By default, the number of retries is 1.
+If the object provided is not a number, or the number is less than 0 or greater than 10, the
+Question will throw a `TypeError` during the interaction.
 
 #### `options.type`
 
@@ -196,6 +218,10 @@ object, the question will be recorded as answered and the Flow will continue. If
 returns `false` or a falsey value then the answer is considered invalid. The number
 of retries a user has to answer a question before they fail is specified in the
 [`options.maxTries`](#option.maxTries) parameter.
+
+### Example usage
+
+### Context
 
 ---
 
@@ -353,6 +379,7 @@ const schema = new FlowSchema({
   }),
 });
 ```
+
 ---
 
 # Express Middleware
