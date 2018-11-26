@@ -108,7 +108,7 @@ A Message's context is always the type given below:
   flowName: string;
   messageSid: string[];
   to: string[];
-  type: 'Reply';
+  type: 'Message';
 }
 ```
 
@@ -221,6 +221,72 @@ of retries a user has to answer a question before they fail is specified in the
 
 ### Example usage
 
+#### Text Question
+
+```javascript
+const { Flow, Question, Reply } = require('twilly');
+
+const flow = new Flow();
+const intRegExp = new RegExp('\\d+');
+
+flow.addActions(
+  {
+    name: 'question',
+    resolve: () =>
+      new Question('How old are you?', {
+        type: Question.Types.Text, // this is set implicitly by default
+        validateAnswer: answer => intRegExp.test(answer),
+        invalidAnswerResponse: 'Sorry, I do not understand your answer. '
+                               + 'Please send your age as a number.',
+      }),
+  },
+  {
+    name: 'canVote',
+    resolve: ctx => {
+      const [age] = ctx.question.answer.match(intRegExp);
+      if (age >= 18) {
+        return new Reply('You are old enough to vote in the United States.');
+      }
+      return new Reply('You are too young to vote in the United States.');
+    },
+  },
+);
+```
+
+#### Multiple Choice Question
+
+```javascript
+const { Flow, Question, Reply } = require('twilly');
+
+const flow = new Flow();
+
+flow.addActions(
+  {
+    name: 'question',
+    resolve: () =>
+      new Question('What is your favorite primary color?', {
+        type: Question.Types.MultipleChoice,
+        choices: [
+          answer => answer.toLowerCase().includes('red'),
+          answer => answer.toLowerCase().includes('blue'),
+          answer => answer.toLowerCase().includes('yellow'),
+        ],
+        continueOnFailure: true,
+      });
+  },
+  {
+    name: 'reply',
+    resolve: ctx => {
+      if (ctx.question.wasFailed) {
+        return new Reply('I do not know what your favorite color is :(')
+      }
+      const colors = ['red', 'blue', 'yellow'];
+      return new Reply(`Your favorite color is ${colors[ctx.question.answer]}`);
+    },
+  },
+);
+```
+
 ### Context
 
 ---
@@ -270,12 +336,11 @@ The second argument is a function that is executed during a user's
 interaction with the app. It's return value determines what the
 next action the app will take. The first argument of the function
 is called the Flow's _context_. It is a plain object which provides
-information about previous actions performed in the Flow. The second
-argument is the user's information, which is provided by the
-[`getUserContext`](#TODO link) hook provided to the `twilly` middleware.
-If this argument is not a function, the Flow instance will throw a
-`TypeError`. If the function does not return an instance of the actions
-specified above, the interaction will terminate.
+the Flow's previous Actions' contexts. The second argument is the user's
+information, which is provided by the [`getUserContext`](#TODO link)
+hook provided to the `twilly` middleware. If this argument is not a function,
+the Flow instance will throw a `TypeError`. If the function does not return
+an instance of the actions specified above, the interaction will terminate.
 
 ##### Returns
 
