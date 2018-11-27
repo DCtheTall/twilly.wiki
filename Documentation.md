@@ -289,6 +289,24 @@ flow.addActions(
 
 ### Context
 
+A Question's context is always the type given below:
+
+```typescript
+{
+  actionName: string;
+  answer: string | number;
+  attempts: string[];
+  body: string;
+  createdAt: Date;
+  flowName: string;
+  messageSid: string[];
+  questionType: string;
+  type: 'Question';
+  wasAnswered: boolean;
+  wasFailed: boolean;
+}
+```
+
 ---
 
 ## Trigger
