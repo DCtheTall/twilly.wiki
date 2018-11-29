@@ -314,13 +314,71 @@ A Question's context is always the type given below:
 A `Trigger` is an object which instructs twilly to start a new Flow. Trigger objects
 allow arbitrary branching within your twilly interaction graph and allow you to define
 complex interactions modularly. You specify which Flow you want a Trigger to start by
-providing the name of the Flow in the Trigger's constructor. If a Trigger receives an object
-that is not a non-empty string then it will throw a `TypeError` during the interaction. If
-you use a Trigger action without defining a [`FlowSchema`](#flowschema) defined,
+providing the key where the Flow is stored in the schema in the Trigger's constructor.
+If the Flow is nested in
+
+If a Trigger receives an object that is not a non-empty string then it will throw a `TypeError`
+during the interaction. If you use a Trigger action without defining a [`FlowSchema`](#flowschema)
+defined, twilly will throw an `Error`.
 
 ### Example usage
 
+```javascript
+const {
+  Flow,
+  FlowSchema,
+  Reply,
+  Question,
+  Trigger,
+  twilly,
+} = require('twilly');
+const express = require('express');
 
+const root = new Flow();
+const favoriteColor = new Flow();
+const goodbye = new Flow();
+const app = express();
+
+root.addActions(
+  {
+    name: 'greeting',
+    resolve: (ctx, user) => new Reply(`Hello there, ${user.name}!`),
+  },
+  {
+    name: 'trigger',
+    resolve: () => new Trigger('questions.favoriteColor'),
+  },
+);
+
+favoriteColor.addActions(
+  {
+    name: 'question',
+    resolve: () => new Question('What is your favorite color?'),
+  },
+  {
+    name: 'reply',
+    resolve: ctx =>
+      new Reply(`Your favorite color is ${ctx.question.answer}`),
+  },
+  {
+    name: 'trigger',
+    resolve: () => new Trigger('goodbye'),
+  },
+);
+
+goodbye.addAction('farewell', () => new Reply('Goodbye!'));
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root,
+  schema: new FlowSchema({
+    goodbye,
+    questions: new FlowSchema({ favoriteColor }),
+  }),
+}));
+```
 
 ### Context
 
@@ -368,7 +426,7 @@ interaction with the app. It's return value determines what the
 next action the app will take. The first argument of the function
 is called the Flow's _context_. It is a plain object which provides
 the Flow's previous Actions' contexts. The second argument is the user's
-information, which is provided by the [`getUserContext`](#TODO link)
+data, which is provided by the [`getUserContext`](#getusercontext)
 hook provided to the `twilly` middleware. If this argument is not a function,
 the Flow instance will throw a `TypeError`. If the function does not return
 an instance of the actions specified above, the interaction will terminate.
@@ -550,12 +608,105 @@ keys are not provided, they are generated using the SHA256 algorithm from your T
 
 ## Hooks
 
+`twilly` middleware also takes optional parameters which are executed at different times during
+a user's interactions.
+
 ### `getUserContext`
 
+The `getUserContext` hook is a function that executes whenever a user sends an SMS message to
+your application. It is a function which takes a single string argument, the number that sent
+the SMS message, and can return any type of object, including a Promise. If the `getUserContext`
+parameter is not provided, twilly will use `null` by default.
+
+The object this function returns (or the resolved value if it returns a Promise) is passed as
+the second argument to the functions that resolve each Action in the interaction. It is also
+passed as an argument to several of the other hooks below.
+
+If you provide a `getUserContext` parameter that is not a function twilly will throw a `TypeError`
+when your application starts.
+
+#### Example usage
+
+```javascript
+const { Flow, Reply, twilly } = require('twilly');
+const express = require('express');
+
+const app = express();
+const root = new Flow();
+
+root.addAction(
+  'greeting',
+  (ctx, user) => new Reply(`Hello, ${user.name}!`), // will send "Hello, Bob Dylan!"
+);
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root,
+  getUserContext: from => // from is the user's number as a string, allows you to fetch data from your db
+    Promise.resolve({ name: 'Bob Dylan' }),
+}));
+```
+
 ### `onCatchError`
+
+The `onCatchError` hook executes whenever twilly encounters an error during an interaction. The function
+should take 3 arguments:
+
+1. `interactionContext`<br>
+An array of Action context objects which are sorted in the order they were performed during the
+interaction.
+
+2. `userContext`<br>
+The object returned by the `getUserContext` hook (or the resolved value if it returns a Promise). If
+no `getUserContext` hook is provided or `getUserContext` is what threw the error, this will be `null`.
+
+3. `error`<br>
+The `Error` that was thrown during the interaction.
+
+If the `onCatchError` hook returns an instance of a [Reply](#reply) object, then it will send the
+message to the user when an error occurs during the interaction.
+
+Unlike other hooks, if this hook throws an Error while executing, the twilly middleware will throw
+an Error. This means that you must include explicit error handling in your `onCatchError` hook if
+there are any potential points of failure in the function you provide.
+
+#### Example usage
+
+```javascript
+const { Flow, Reply, twilly } = require('twilly');
+const express = require('express');
+
+const app = express();
+const root = new Flow();
+
+root.addAction('example', () => { throw new Error('Something breaks'); });
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root,
+  getUserContext: from =>
+    Promise.resolve({ name: 'Bob Dylan' }),
+  onCatchError: (ctx, user, err) => {
+    // ctx is an array of the Action contexts, for a new interaction this is an empty array
+    // err is the error that was thrown above
+
+    // this will send "Sorry, Bob Dylan, something went wrong :("
+    // when someone sends an SMS message to the app
+    return new Reply(`Sorry, ${user.name}, something went wrong :(`);
+  },
+}));
+```
 
 ### `onInteractionEnd`
 
 ### `onMessage`
 
 ## Exiting an Interaction
+
+### `sendOnExit`
+
+### `testForExit`
