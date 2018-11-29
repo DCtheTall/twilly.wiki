@@ -4,6 +4,14 @@ TODO description
 
 ---
 
+Contents
+
+1. [Actions](#actions)
+2. [Flows](#flows)
+3. [Express Middleware](#express-middleware)
+
+---
+
 # Actions
 
 Actions are the basic building block of twilly SMS interactions.
@@ -12,16 +20,16 @@ They are static objects which [Flow](#flows) objects use to instruct
 twilly to send SMS messages using the Twilio API. So far, there are
 four types of actions:
 
-1. `Reply`:<br>
+1. [`Reply`](#reply):<br>
 Send a SMS reply to the number that sent a message to your Twilio number.
 
-2. `Message`:<br>
+2. [`Message`](#message):<br>
 Send a SMS message to one or more phone numbers from your Twilio number.
 
-3. `Question`:<br>
+3. [`Question`](#question):<br>
 Send a SMS message to the number that sent a message, and await their answer.
 
-4. `Trigger`:<br>
+4. [`Trigger`](#trigger):<br>
 Start other Flows that you defined in your twilly app. Flows are linear
 sequences of actions which you can learn more about [below](#flows).
 
@@ -611,6 +619,9 @@ keys are not provided, they are generated using the SHA256 algorithm from your T
 `twilly` middleware also takes optional parameters which are executed at different times during
 a user's interactions.
 
+If you provide an object to any hook parameter that is not a function, twilly will throw a `TypeError`
+when your application starts.
+
 ### `getUserContext`
 
 The `getUserContext` hook is a function that executes whenever a user sends an SMS message to
@@ -621,9 +632,6 @@ parameter is not provided, twilly will use `null` by default.
 The object this function returns (or the resolved value if it returns a Promise) is passed as
 the second argument to the functions that resolve each Action in the interaction. It is also
 passed as an argument to several of the other hooks below.
-
-If you provide a `getUserContext` parameter that is not a function twilly will throw a `TypeError`
-when your application starts.
 
 #### Example usage
 
@@ -703,7 +711,46 @@ app.use('/twilly', twilly({
 
 ### `onInteractionEnd`
 
+The `onInteractionEnd` hook is called whenever a user's interaction with your application ends. It is called
+when your Flow's Action resolver returns an object that is not an Action instance, a Flow performs its
+final Action without a Trigger starting another Flow, or the user
+[exits the interaction](#exiting-an-interaction). This provides an opportunity for your application to record
+when users finish interacting with your app and what Actions were performed during the interaction.
+If the hook returns an instance of the Message object, twilly will send the Message body to the numbers you
+specify. The function should have 2 arguments:
+
+1. `interactionContext`<br>
+An array of Action context objects which are sorted in the order they were performed during the
+interaction.
+
+2. `userContext`<br>
+The object returned by the `getUserContext` hook (or the resolved value if it returns a Promise). If
+no `getUserContext` hook is provided this will be `null`.
+
+Unlike the [`getUserContext`](#getusercontext) hook, if this hook throws an Error, it will not affect the
+interaction with the user. If an `onCatchError` hook is provided it will be called independently. If `onCatchError` returns a Reply, it will not be sent to the user if `onInteractionEnd` throws an Error.
+
 ### `onMessage`
+
+The `onMessage` hook is called whenever a user sends a message to the application. If the hook returns
+an instance of the Message object, twilly will send the Message body to the numbers you specify. For
+instance this could be used to notify business staff that a customer has reached out to a service number.
+The function should have 3 arguments:
+
+1. `interactionContext`<br>
+An array of Action context objects which are sorted in the order they were performed during the
+interaction.
+
+2. `userContext`<br>
+The object returned by the `getUserContext` hook (or the resolved value if it returns a Promise). If
+no `getUserContext` hook is provided this will be `null`.
+
+3. `body`<br>
+The body of the incoming SMS message (a string) that the user sent.
+
+Like the [`onInteractionEnd`](#oninteractionend) hook, if this hook throws an Error, it will not affect the
+interaction with the user. If an `onCatchError` hook is provided it will be called independently.
+If `onCatchError` returns a Reply, it will not be sent to the user if `onInteractionEnd` throws an Error.
 
 ## Exiting an Interaction
 
