@@ -311,6 +311,19 @@ A Question's context is always the type given below:
 
 ## Trigger
 
+A `Trigger` is an object which instructs twilly to start a new Flow. Trigger objects
+allow arbitrary branching within your twilly interaction graph and allow you to define
+complex interactions modularly. You specify which Flow you want a Trigger to start by
+providing the name of the Flow in the Trigger's constructor. If a Trigger receives an object
+that is not a non-empty string then it will throw a `TypeError` during the interaction. If
+you use a Trigger action without defining a [`FlowSchema`](#flowschema) defined,
+
+### Example usage
+
+
+
+### Context
+
 ---
 
 # Flows
@@ -428,6 +441,9 @@ interactions in a way that is easily extensible. It is a static object whose
 constructor takes a plain object whose values are either instances of the `Flow`
 or `FlowSchema` classes, otherwise it'll throw a `TypeError`.
 
+You define your twilly interaction schema by providing the `schema` parameter
+to the [`twilly`](#express-middleware) Express middleware function.
+
 ### Example usage
 
 ```javascript
@@ -438,9 +454,11 @@ const {
   Trigger,
   Question,
 } = require('twilly');
+const express = require('express');
 
 const greeting = new Flow();
 const favoriteColor = new Flow();
+const app = express();
 
 greeting.addActions([
   { name: 'reply', resolve: (ctx, user) => new Reply(`Hello ${user.name}`) },
@@ -461,14 +479,83 @@ const schema = new FlowSchema({
     favoriteColor,
   }),
 });
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root: new Flow().addAction('start', () => new Trigger('greeting')),
+  schema,
+}));
 ```
 
 ---
 
 # Express Middleware
 
+The module exports an Express middleware function, `twilly`, which allows you
+to add your twilly interactions to your Express web application. The function
+takes a single plain object as an argument and returns an instance of the Express
+`Router` object. This router has middleware for setting and reading Twilio SMS
+cookies and a route handler for the webhook that Twilio sends a POST request to
+when one of your messaging service receives an SMS message. The structure of the
+plain object that the function expects is
+
+```typescript
+{
+  accountSid: string;
+  authToken: string;
+  messagingServiceSid: string;
+
+  root: Flow;
+  schema?: FlowSchema;
+
+  cookieKey?: string;
+  cookieSecret?: string;
+
+  getUserContext?: (from: string) => any;
+  onCatchError?: (ctx: InteractionContext, user: any, err: Error) => any;
+  onInteractionEnd?: (ctx: InteractionContext, user: any) => any;
+  onMessage?: (ctx: InteractionContext, user: any, messageBody: string) => any;
+
+  sendOnExit?: string;
+  testForExit?: (body: string) => (boolean | Promise<boolean>);
+}
+```
+
 ## Twilio Credentials
 
-## Flows
+The `accountSid`, `authToken`, and `messagingServiceSid` are 3 keys that twilly expects
+in the plain object argument that provide the credentials for your Twilio account and
+messaging service. Since these are required to use Twilio's API methods, twilio's Node
+client will throw `Error`s.
+
+## Root Flow and Flow Schema
+
+The `root` key provides twilly with the Flow to use first when a user sends an SMS message
+and starts a new interaction with your application. This key is required, and it is required to
+be an instance of the `Flow` object. Otherwise, twilly will throw a `TypeError` when the app starts
+(since omitting this key  will implicitly pass `undefined` to twilly).
+
+The `schema` key provides twilly with the other Flows
+
+## Cookie Key and Secret
+
+Twilio's API stores session cookies by the "From" and "To" phone numbers, making them
+an ideal way of keeping track of interaction state. The cookie is read and set using the
+[`cookie-parser`](https://www.npmjs.com/package/cookie-parser). It is saved at the key given
+by the optional `cookieKey` key in the plain object argument to the twilly middleware.
+The key is encrypted using the optional `cookieSecret` key. If the `cookieKey` or `cookieSecret`
+keys are not provided, they are generated using the SHA256 algorithm from your Twilio credentials.
 
 ## Hooks
+
+### `getUserContext`
+
+### `onCatchError`
+
+### `onInteractionEnd`
+
+### `onMessage`
+
+## Exiting an Interaction
