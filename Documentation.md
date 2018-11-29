@@ -394,13 +394,20 @@ app.use('/twilly', twilly({
 
 # Flows
 
+## Contents
+
+1. [`Flow`](#flow)
+2. [`FlowSchema`](#flowschema)
+
+---
+
+## `Flow`
+
 A `Flow` is a linear collection of actions your app can
 take after receiving a message. Using the `Trigger` action,
 you can initiate other Flows from within each other, allowing
 you to define your interactions as a graph of linear Flows
 in your code.
-
-## `Flow`
 
 ### Constructor
 
@@ -589,12 +596,25 @@ plain object that the function expects is
 }
 ```
 
+---
+
+## Contents
+
+1. [Twilio Credentials](#twilio-credentials)
+2. [Root Flow and Flow Schema](#root-flow-and-flow-schema)
+3. [Cookie Key and Secret](#cookie-key-and-secret)
+4. [Hooks](#hooks)
+
+---
+
 ## Twilio Credentials
 
 The `accountSid`, `authToken`, and `messagingServiceSid` are 3 keys that twilly expects
 in the plain object argument that provide the credentials for your Twilio account and
 messaging service. Since these are required to use Twilio's API methods, twilio's Node
-client will throw `Error`s.
+client will throw Errors.
+
+---
 
 ## Root Flow and Flow Schema
 
@@ -603,7 +623,9 @@ and starts a new interaction with your application. This key is required, and it
 be an instance of the `Flow` object. Otherwise, twilly will throw a `TypeError` when the app starts
 (since omitting this key  will implicitly pass `undefined` to twilly).
 
-The `schema` key provides twilly with the other Flows
+The `schema` key provides twilly with the other Flows to use for user interactions. TODO
+
+---
 
 ## Cookie Key and Secret
 
@@ -614,6 +636,8 @@ by the optional `cookieKey` key in the plain object argument to the twilly middl
 The key is encrypted using the optional `cookieSecret` key. If the `cookieKey` or `cookieSecret`
 keys are not provided, they are generated using the SHA256 algorithm from your Twilio credentials.
 
+---
+
 ## Hooks
 
 `twilly` middleware also takes optional parameters which are executed at different times during
@@ -621,6 +645,15 @@ a user's interactions.
 
 If you provide an object to any hook parameter that is not a function, twilly will throw a `TypeError`
 when your application starts.
+
+---
+
+### Contents
+
+1. [`getUserContext`](#getusercontext)
+TODO
+
+---
 
 ### `getUserContext`
 
@@ -656,6 +689,8 @@ app.use('/twilly', twilly({
     Promise.resolve({ name: 'Bob Dylan' }),
 }));
 ```
+
+---
 
 ### `onCatchError`
 
