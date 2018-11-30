@@ -1,10 +1,12 @@
-# twilly
+# `twilly`
 
-TODO description
+Below is documentation for all of the exposed API for the `twilly` Node.js library.
+It is a thorough overview of each type of object that users need to build complex
+SMS applications into an Express server application.
 
 ---
 
-Contents
+# Contents
 
 1. [Actions](#actions)
 2. [Flows](#flows)
@@ -308,7 +310,7 @@ A Question's context is always the type given below:
   createdAt: Date;
   flowName: string;
   messageSid: string[];
-  questionType: string;
+  questionType: 'multipleChoice' | 'text';
   type: 'Question';
   wasAnswered: boolean;
   wasFailed: boolean;
@@ -389,6 +391,18 @@ app.use('/twilly', twilly({
 ```
 
 ### Context
+
+A Trigger's context is always the type given below:
+
+```typescript
+{
+  createdAt: Date;
+  actionName: string;
+  flowName: string;
+  triggerFlowName: string;
+  type: 'Trigger';
+}
+```
 
 ---
 
@@ -623,7 +637,55 @@ and starts a new interaction with your application. This key is required, and it
 be an instance of the `Flow` object. Otherwise, twilly will throw a `TypeError` when the app starts
 (since omitting this key  will implicitly pass `undefined` to twilly).
 
-The `schema` key provides twilly with the other Flows to use for user interactions. TODO
+The `schema` key provides twilly with the other Flows to use for user interactions. Each Flow
+can be started using a [Trigger][#trigger] with the key that the Flow is stored in the FlowSchema,
+for example:
+
+```javascript
+const { Flow, FlowSchema, twilly } = require('twilly');
+const express = require ('express');
+
+const app = express();
+const schema = new FlowSchema({
+  foo: new Flow().addAction('reply', () => new Reply('Hello world!')), // this Flow's name will be "foo"
+});
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root: new Flow().addAction('start', () => new Trigger('foo')),
+  schema,
+}));
+```
+
+If the Flow is in nested FlowSchemas, then the name of the Flow is each key each FlowSchema is stored
+in followed by a `.`, for example:
+
+```javascript
+const { Flow, FlowSchema, twilly } = require('twilly');
+const express = require ('express');
+
+const app = express();
+const schema = new FlowSchema({
+  foo: new FlowSchema({
+    bar: new FlowSchema({
+      baz: new Flow().addAction( // this Flow's name will be "foo.bar.baz"
+        'reply',
+        () => new Reply('Hello world!'),
+      ),
+    }),
+  }),
+});
+
+app.use('/twilly', twilly({
+  accountSid: TWILIO_ACCOUNT_SID,
+  authToken: TWILIO_AUTH_TOKEN,
+  messagingServiceSid: TWILIO_MESSAGE_SERVICE_ID,
+  root: new Flow().addAction('start', () => new Trigger('foo.bar.baz')),
+  schema,
+}));
+```
 
 ---
 
@@ -651,7 +713,9 @@ when your application starts.
 ### Contents
 
 1. [`getUserContext`](#getusercontext)
-TODO
+2. [`onCatchError`](#oncatcherror)
+3. [`onInteractionEnd`](#oninteractionend)
+4. [`onMessage`](#onmessage)
 
 ---
 
@@ -699,7 +763,8 @@ should take 3 arguments:
 
 1. `interactionContext`<br>
 An array of Action context objects which are sorted in the order they were performed during the
-interaction.
+interaction. Each Action context also has an additional `flowName` key which stores the name of
+the Flow the Action was a part of.
 
 2. `userContext`<br>
 The object returned by the `getUserContext` hook (or the resolved value if it returns a Promise). If
@@ -744,6 +809,8 @@ app.use('/twilly', twilly({
 }));
 ```
 
+---
+
 ### `onInteractionEnd`
 
 The `onInteractionEnd` hook is called whenever a user's interaction with your application ends. It is called
@@ -787,8 +854,35 @@ Like the [`onInteractionEnd`](#oninteractionend) hook, if this hook throws an Er
 interaction with the user. If an `onCatchError` hook is provided it will be called independently.
 If `onCatchError` returns a Reply, it will not be sent to the user if `onInteractionEnd` throws an Error.
 
+---
+
 ## Exiting an Interaction
+
+`twilly` allows users to exit an interaction at any time even if a Flow has not been completed. This
+allows users to opt out of interactions and can also be useful for testing your own applications.
+By default, twilly listens for the word "exit" in incoming SMS messages and sends "Goodbye." as a final
+message before ending the interaction and calling the [`onInteractionEnd`](#oninteractionend) hook.
+
+It is possible with the `sendOnExit` and `testForExit` parameters to specify what message twilly sends
+when a user opts to exit an interaction and what twilly should listen for to determine if a user has
+opted to exit the interaction.
+
+---
 
 ### `sendOnExit`
 
+The `sendOnExit` parameter tells the twilly middleware what it should send to a user if they decide
+to exit an interaction early (i.e. when the user sends a message that causes the `testForExit` parameter
+to return `true`). By default, twilly sends "Goodbye."
+
+If twilly receives a `sendForExit` parameter that is not a non-empty string then twilly will throw a
+`TypeError` when your application starts.
+
+---
+
 ### `testForExit`
+
+The `testForExit` parameter is a function that you can provide to twilly to specify what message content
+indicates that a user is choosing to exit an interaction. By default, this is a function which uses a
+case-insensitive regular expression to test a string for the presence of the text "exit" (the exact default
+regular expression is `/(\b)(exit)(\b)/i`).
