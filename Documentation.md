@@ -10,7 +10,7 @@ SMS applications into an Express server application.
 
 1. [Actions](#actions)
 2. [Flows](#flows)
-3. [Express Middleware](#express-middleware)
+3. [`twilly` Function](#twilly-function)
 
 ---
 
@@ -578,15 +578,14 @@ app.use('/twilly', twilly({
 
 ---
 
-# Express Middleware
+# `twilly` Function
 
-The module exports an Express middleware function, `twilly`, which allows you
-to add your twilly interactions to your Express web application. The function
-takes a single plain object as an argument and returns an instance of the Express
-`Router` object. This router has middleware for setting and reading Twilio SMS
-cookies and a route handler for the webhook that Twilio sends a POST request to
-when one of your messaging service receives an SMS message. The structure of the
-plain object that the function expects is
+The module exports a function, `twilly`, which allows you to add your twilly interactions to
+your Express web application. The function takes a single plain object as an argument
+and returns an instance of the Express `Router` object. This router has middleware
+for setting and reading Twilio SMS cookies and a route handler for the webhook that
+Twilio sends a POST request to when one of your messaging service receives an SMS
+message. The structure of the plain object that the function expects is
 
 ```typescript
 {
