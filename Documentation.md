@@ -456,7 +456,7 @@ next action the app will take. The first argument of the function
 is called the Flow's _context_. It is a plain object which provides
 the Flow's previous Actions' contexts. The second argument is the user's
 data, which is provided by the [`getUserContext`](#getusercontext)
-hook provided to the `twilly` middleware. If this argument is not a function,
+hook provided to the `twilly` function. If this argument is not a function,
 the Flow instance will throw a `TypeError`. If the function does not return
 an instance of the actions specified above, the interaction will terminate.
 
@@ -529,7 +529,7 @@ constructor takes a plain object whose values are either instances of the `Flow`
 or `FlowSchema` classes, otherwise it'll throw a `TypeError`.
 
 You define your twilly interaction schema by providing the `schema` parameter
-to the [`twilly`](#express-middleware) Express middleware function.
+to the [`twilly`](#twilly-function) function.
 
 ### Example usage
 
@@ -693,7 +693,7 @@ app.use('/twilly', twilly({
 Twilio's API stores session cookies by the "From" and "To" phone numbers, making them
 an ideal way of keeping track of interaction state. The cookie is read and set using the
 [`cookie-parser`](https://www.npmjs.com/package/cookie-parser). It is saved at the key given
-by the optional `cookieKey` key in the plain object argument to the twilly middleware.
+by the optional `cookieKey` key in the plain object argument to the `twilly` function.
 The key is encrypted using the optional `cookieSecret` key. If the `cookieKey` or `cookieSecret`
 keys are not provided, they are generated using the SHA256 algorithm from your Twilio credentials.
 
@@ -701,7 +701,7 @@ keys are not provided, they are generated using the SHA256 algorithm from your T
 
 ## Hooks
 
-`twilly` middleware also takes optional parameters which are executed at different times during
+The `twilly` function also takes optional parameters which are executed at different times during
 a user's interactions.
 
 If you provide an object to any hook parameter that is not a function, twilly will throw a `TypeError`
@@ -775,7 +775,7 @@ The `Error` that was thrown during the interaction.
 If the `onCatchError` hook returns an instance of a [Reply](#reply) object, then it will send the
 message to the user when an error occurs during the interaction.
 
-Unlike other hooks, if this hook throws an Error while executing, the twilly middleware will throw
+Unlike other hooks, if this hook throws an Error while executing, the `twilly` function will throw
 an Error. This means that you must include explicit error handling in your `onCatchError` hook if
 there are any potential points of failure in the function you provide.
 
@@ -870,7 +870,7 @@ opted to exit the interaction.
 
 ### `sendOnExit`
 
-The `sendOnExit` parameter tells the twilly middleware what it should send to a user if they decide
+The `sendOnExit` parameter tells the `twilly` what it should send to a user if they decide
 to exit an interaction early (i.e. when the user sends a message that causes the `testForExit` parameter
 to return `true`). By default, twilly sends "Goodbye."
 
